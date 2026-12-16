@@ -1,6 +1,6 @@
 # Linux System Auditor
 
-![Version](https://img.shields.io/badge/version-0.1.0-blue)
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
 ![Language](https://img.shields.io/badge/language-Bash-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -15,6 +15,8 @@ automate basic system auditing tasks.
 
 ## Features
 
+### System Information
+
 - Hostname detection
 - Operating system identification
 - Kernel version detection
@@ -22,6 +24,16 @@ automate basic system auditing tasks.
 - Current user identification
 - Audit date and time
 - System uptime
+
+### Resource Monitoring
+
+- CPU model identification
+- CPU cores and sockets detection
+- Available logical CPUs
+- CPU usage percentage
+- RAM usage and availability
+- Swap memory monitoring
+- Disk space and filesystem usage
 
 ## Requirements
 
@@ -53,9 +65,9 @@ chmod +x src/sysaudit.sh
 ## Roadmap
 
 - [x] Basic system information
-- [ ] CPU monitoring
-- [ ] Memory monitoring
-- [ ] Disk usage analysis
+- [x] CPU monitoring
+- [x] Memory monitoring
+- [x] Disk usage analysis
 - [ ] Network information
 - [ ] Service monitoring
 - [ ] Security auditing

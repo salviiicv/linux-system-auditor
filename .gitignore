@@ -1,0 +1,22 @@
+# Generated reports
+reports/
+
+# Log files
+.log
+
+# Temporary files
+*.tmp
+*.bak
+*~
+
+# Environment variables
+.env
+.env.*
+
+# Editor configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,39 @@
+name: Continuous Integration
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Bash validation and automated tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck python3 iproute2 iputils-ping procps util-linux
+
+      - name: Validate Bash syntax
+        run: |
+          bash -n src/sysaudit.sh
+          bash -n tests/run_tests.sh
+
+      - name: Run ShellCheck
+        run: |
+          shellcheck src/sysaudit.sh
+          shellcheck tests/run_tests.sh
+
+      - name: Run automated tests
+        run: |
+          bash tests/run_tests.sh

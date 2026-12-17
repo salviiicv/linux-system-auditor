@@ -1,19 +1,15 @@
 #!/bin/bash
 
 # Linux System Auditor
-# Version: 0.6.0
+# Version: 1.0.0
 # License: MIT
 
-VERSION="0.6.0"
+VERSION="1.0.0"
 
 
 # Configuration file location
-SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
+SCRIPT_DIR=$(CD_PATH='' cd -- "$(/usr/bin/dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 CONFIG_FILE="$SCRIPT_DIR/../config/sysaudit.conf"
-
-
-# Secure default permissions
-umask 077
 
 
 # Report directory based on execution privileges
@@ -238,7 +234,11 @@ fi
 
 # Execute resource audit
 local RESOURCE_OUTPUT
-RESOURCE_OUTPUT=$(resource_audit)
+
+if ! RESOURCE_OUTPUT=$(resource_audit); then
+	echo "Error: Resource audit failed" >&2
+	return 1
+fi
 
 log_audit_warnings "Resource audit" "$RESOURCE_OUTPUT"
 
@@ -657,7 +657,10 @@ fi
 
 
 # Execute security audit
-SECURITY_OUTPUT=$(security_audit)
+if ! SECURITY_OUTPUT=$(security_audit); then
+	echo "Error: Security audit failed" >&2
+	return 1
+fi
 
 log_audit_warnings "Security audit" "$SECURITY_OUTPUT"
 
@@ -794,11 +797,13 @@ for line in sys.stdin.read().splitlines():
 	if match:
 		section = match.group(1)
 		sections[section] = []
+
 	elif line.strip():
 		sections[section].append(line)
 
 		if section == "SECURITY SUMMARY":
-			key, _, value = line.partition(".")
+			key, _, value = line.partition(":")
+
 			if value.strip().isdigit():
 				summary[key] = int(value.strip())
 
@@ -969,6 +974,37 @@ load_config() {
 		return 1
 	fi
 
+	# Validate configuration file security
+	local CONFIG_OWNER
+	local CONFIG_MODE
+	local CONFIG_METADATA
+
+	if [[ -L "$CONFIG_FILE" ]]; then
+		echo "Error: Configuration file is a symbolic link" >&2
+		return 1
+	fi
+
+	CONFIG_METADATA=$(stat -c '%u %a' "$CONFIG_FILE") || return 1
+
+	read -r CONFIG_OWNER CONFIG_MODE <<< "$CONFIG_METADATA"
+
+	if [[ "$CONFIG_OWNER" != "$EUID" && "$CONFIG_OWNER" != "0" ]]; then
+		if (( EUID != 0 )) || [[ "$CONFIG_OWNER" != "${SUDO_UID:-}" ]]; then
+			echo "Error: Invalid configuration file owner" >&2
+			return 1
+		fi
+	fi
+
+	if [[ ! "$CONFIG_MODE" =~ ^[0-7]{3,4}$ ]]; then
+		echo "Error: Invalid configuration file permissions" >&2
+		return 1
+	fi
+
+	if (( (8#$CONFIG_MODE & 022) != 0 )); then
+		echo "Error: Insecure configuration file permissions" >&2
+		return 1
+	fi
+
 	while IFS= read -r LINE || [[ -n "$LINE" ]]; do
 
 		if [[ -z "$LINE" || "$LINE" == \#* ]]; then
@@ -1010,6 +1046,7 @@ load_config() {
 
 			*)
 				echo "Error: Unknown configuration key: $KEY" >&2
+				return 1
 				;;
 		esac
 
@@ -1114,6 +1151,21 @@ run_logged_action() {
 }
 
 
+# Find expired reports safely
+find_expired_reports() {
+
+	find -P "$REPORT_DIR" -regextype posix-extended \
+		-maxdepth 1 \
+		-type f \
+		-uid "$EUID" \
+		-links 1 \
+		-perm 600 \
+		-regex '.*/sysaudit-[A-Za-z0-9._-]+-[0-9]{8}-[0-9]{6}-[A-Za-z0-9]{6}\.(txt|json|html)' \
+		-mtime "+$((REPORT_RETENTION_DAYS - 1))" \
+		"$@"
+}
+
+
 # Preview expired reports
 preview_expired_reports() {
 
@@ -1126,13 +1178,7 @@ preview_expired_reports() {
 	echo "Expired Reports:"
 	echo ""
 
-	find -P "$REPORT_DIR" -maxdepth 1 \
-		-type f -uid "$EUID" \
-		\( -name 'sysaudit-*.txt' \
-		-o -name 'sysaudit-*.json' \
-		-o -name 'sysaudit-*.html' \) \
-		-mtime "+$((REPORT_RETENTION_DAYS -1))" \
-		-print
+	find_expired_reports -print
 }
 
 
@@ -1149,14 +1195,7 @@ cleanup_expired_reports() {
 	echo "Removing reports older than $REPORT_RETENTION_DAYS days..."
 	echo ""
 
-	if find -P "$REPORT_DIR" -maxdepth 1 \
-		-type f -uid "$EUID" \
-		\( -name 'sysaudit-*.txt' \
-		-o -name 'sysaudit-*.json' \
-		-o -name 'sysaudit-*.html' \) \
-		-mtime "+$((REPORT_RETENTION_DAYS - 1))" \
-		-delete -print; then
-
+	if find_expired_reports -delete -print; then
 		echo ""
 		echo "[ OK ] Report cleanup completed"
 		log_event "INFO: Report retention cleanup completed"
@@ -1191,53 +1230,60 @@ show_help() {
 
 
 # Command-line argument processing
-main() {
+main () {
 
-	load_config || return 1
-	validate_config || return 1
+	umask 077
 
-	if (( $# == 0 )); then
-		run_logged_action run_audit
-		return
+	# Restrict command search paths when running as root
+	if (( EUID == 0 )); then
+		local -x PATH="/usr/sbin:/usr/bin:/sbin:/bin"
 	fi
+
+	local ACTION
 
 	if (( $# > 1 )); then
 		echo "Error: Too many arguments" >&2
 		return 2
 	fi
 
-	case "$1" in
+	if (( $# == 0 )); then
+		set -- --audit
+	fi
 
-		--audit)
-			run_logged_action run_audit
-			;;
+	case "$1" in
 
 		--help)
 			show_help
+			return 0
 			;;
 
 		--version)
 			echo "Linux System Auditor v$VERSION"
+			return 0
+			;;
+
+		--audit)
+			ACTION=run_audit
 			;;
 
 		--txt)
-			run_logged_action export_txt_report
+			ACTION=export_txt_report
 			;;
 
 		--json)
-			run_logged_action export_json_report
+			ACTION=export_json_report
 			;;
 
 		--html)
-			run_logged_action export_html_report
+			ACTION=export_html_report
 			;;
 
 		--retention-preview)
-			preview_expired_reports
+			ACTION=preview_expired_reports
 			;;
 
 		--retention-cleanup)
-			run_logged_action cleanup_expired_reports
+			ACTION=cleanup_expired_reports
 			;;
 
 		*)
@@ -1245,10 +1291,20 @@ main() {
 			return 2
 			;;
 
-
 	esac
+
+	load_config || return 1
+	validate_config || return 1
+
+	if [[ "$ACTION" == "preview_expired_reports" ]]; then
+		preview_expired_reports
+	else
+		run_logged_action "$ACTION"
+	fi
 }
 
 
 # Program entry point
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+	main "$@"
+fi

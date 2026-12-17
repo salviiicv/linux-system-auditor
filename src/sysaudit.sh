@@ -1,10 +1,25 @@
 #!/bin/bash
 
 # Linux System Auditor
-# Version: 0.4.0
+# Version: 0.5.0
 # License: MIT
 
-VERSION="0.4.0"
+VERSION="0.5.0"
+
+
+# Secure default permissions
+umask 077
+
+
+# Report directory based on execution privileges
+if (( EUID == 0 )); then
+	REPORT_DIR="/root/linux-system-auditor-reports"
+else
+	REPORT_DIR="./reports"
+fi
+
+# Main system audit function
+run_audit() {
 
 echo "========================================"
 echo "       LINUX SYSTEM AUDITOR"
@@ -579,3 +594,337 @@ printf '%s\n' "$SECURITY_OUTPUT" | awk '
 		printf "Total Results:		%d\n", ok+warn+na+info
 	}
 '
+}
+
+
+# Prepare report directory
+prepare_report_directory() {
+
+	if [[ -L "$REPORT_DIR" ]]; then
+		echo "Error: Report directory is a symbolic link" >&2
+		return 1
+	fi
+
+	if [[ ! -d "$REPORT_DIR" ]]; then
+		if ! mkdir -m 700 -- "$REPORT_DIR"; then
+			echo "Error: Unable to create report directory" >&2
+			return 1
+		fi
+	fi
+
+	if [[ ! -O "$REPORT_DIR" ]]; then
+		echo "Error: Invalid report directory owner" >&2
+		return 1
+	fi
+
+	if [[ "$(stat -c '%a' "$REPORT_DIR")" != "700" ]]; then
+		echo "Error: Insecure report directory permissions" >&2
+		return 1
+	fi
+
+	return 0
+}
+
+
+# Generate a unique report file
+create_report_file() {
+
+	local FORMAT="${1:-}"
+	local HOST
+	local TIMESTAMP
+
+	case "$FORMAT" in
+		txt|json|html)
+			;;
+		*)
+			echo "Error: Invalid report format" >&2
+			return 1
+			;;
+	esac
+
+	prepare_report_directory || return 1
+
+	HOST=$(hostname) || return 1
+
+	HOST=$(printf '%s' "$HOST" | LC_ALL=C tr -c 'A-Za-z0-9._-' '_')
+
+	TIMESTAMP=$(date "+%Y%m%d -%H%M%S") || return 1
+
+	mktemp --suffix=".$FORMAT" \
+		"$REPORT_DIR/sysaudit-$HOST-$TIMESTAMP-XXXXXX"
+}
+
+
+# Export audit report to TXT
+export_txt_report() {
+
+	local REPORT_FILE
+
+	REPORT_FILE=$(create_report_file txt) || return 1
+
+	if run_audit > "$REPORT_FILE"; then
+		echo "[ OK ] TXT report generated successfully"
+		echo "Report saved to: $REPORT_FILE"
+	else
+		rm -f -- "$REPORT_FILE"
+		echo "Error: Unable to generate TXT report" >&2
+		return 1
+	fi
+}
+
+
+# Export audit report to JSON
+export_json_report() {
+
+	local REPORT_FILE
+	local AUDIT_OUTPUT
+
+	if ! command -v python3 > /dev/null 2>&1; then
+		echo "Error: Python3 is required" >&2
+		return 1
+	fi
+
+	REPORT_FILE=$(create_report_file json) || return 1
+
+	if AUDIT_OUTPUT=$(run_audit) &&
+		python3 -c '
+import json
+import re
+import sys
+
+sections = {}
+section = "HEADER"
+sections[section] = []
+summary = {}
+
+for line in sys.stdin.read().splitlines():
+	match = re.fullmatch(r"\[ ([A-Z ]+) \]", line)
+
+	if match:
+		section = match.group(1)
+		sections[section] = []
+	elif line.strip():
+		sections[section].append(line)
+
+		if section == "SECURITY SUMMARY":
+			key, _, value = line.partition(".")
+			if value.strip().isdigit():
+				summary[key] = int(value.strip())
+
+report = {
+	"schema_version": 1,
+	"version": sys.argv[1],
+	"sections": sections,
+	"security_summary": summary
+}
+
+json.dump(report, sys.stdout, indent=4)
+print()
+' "$VERSION" <<< "$AUDIT_OUTPUT" > "$REPORT_FILE"; then
+
+	echo "[ OK ] JSON report generated successfully"
+	echo "Report saved to: $REPORT_FILE"
+
+	else
+		rm -f -- "$REPORT_FILE"
+		echo "Error: Unable to generate JSON report" >&2
+		return 1
+	fi
+}
+
+
+# Export audit report to HTML
+export_html_report() {
+
+    local REPORT_FILE
+    local AUDIT_OUTPUT
+
+    if ! command -v python3 > /dev/null 2>&1; then
+        echo "Error: Python 3 is required" >&2
+        return 1
+    fi
+
+    REPORT_FILE=$(create_report_file html) || return 1
+
+    if AUDIT_OUTPUT=$(run_audit) &&
+        python3 -c '
+import html
+import re
+import sys
+
+version = html.escape(sys.argv[1])
+
+print("""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux System Auditor</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    max-width: 1100px;
+    margin: auto;
+    padding: 30px;
+}
+header {
+    text-align: center;
+    padding: 25px;
+    margin-bottom: 20px;
+}
+section {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+h1 { color: #38bdf8; }
+h2 { color: #7dd3fc; }
+pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+.ok { color: #4ade80; }
+.warn { color: #fbbf24; }
+.na { color: #94a3b8; }
+.info { color: #60a5fa; }
+footer {
+    text-align: center;
+    color: #94a3b8;
+    padding: 20px;
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Linux System Auditor</h1>
+""")
+
+print(f"<p>Version {version}</p>")
+print("<p>System Audit Report</p>")
+print("</header>")
+
+section_open = False
+
+for line in sys.stdin.read().splitlines():
+
+    match = re.fullmatch(r"\[ ([A-Z ]+) \]", line)
+
+    if match:
+        if section_open:
+            print("</pre></section>")
+
+        title = html.escape(match.group(1).title())
+
+        print(f"<section><h2>{title}</h2><pre>")
+        section_open = True
+
+    elif section_open:
+        content = html.escape(line)
+
+        if line.startswith("[ OK ]"):
+            print(f"<span class=\"ok\">{content}</span>")
+        elif line.startswith("[ WARN ]"):
+            print(f"<span class=\"warn\">{content}</span>")
+        elif line.startswith("[ N/A ]"):
+            print(f"<span class=\"na\">{content}</span>")
+        elif line.startswith("[ INFO ]"):
+            print(f"<span class=\"info\">{content}</span>")
+        else:
+            print(content)
+
+if section_open:
+    print("</pre></section>")
+
+print("""<footer>
+Generated by Linux System Auditor
+</footer>
+</body>
+</html>""")
+' "$VERSION" <<< "$AUDIT_OUTPUT" > "$REPORT_FILE"; then
+
+        echo "[ OK ] HTML report generated successfully"
+        echo "Report saved to: $REPORT_FILE"
+
+    else
+        rm -f -- "$REPORT_FILE"
+        echo "Error: Unable to generate HTML report" >&2
+        return 1
+    fi
+}
+
+
+# Display help information
+show_help() {
+
+	echo "Linux System Auditor v$VERSION"
+	echo ""
+	echo "Usage: $0 [OPTION]"
+	echo ""
+	echo "Options:"
+	echo " --audit		Run a complete system audit"
+	echo " --help		Display this help message"
+	echo " --version	Display program version"
+	echo " --txt		Export audit report to TXT"
+	echo " --json		Export audit report to JSON"
+	echo " --html		Export audit report to HTML"
+	echo ""
+	echo "Running without arguments starts a system audit."
+	echo "Some security checks require root privileges."
+}
+
+
+# Command-line argument processing
+main() {
+
+	if (( $# == 0 )); then
+		run_audit
+		return
+	fi
+
+	if (( $# > 1 )); then
+		echo "Error: To many arguments" >&2
+		return 2
+	fi
+
+	case "$1" in
+
+		--audit)
+			run_audit
+			;;
+
+		--help)
+			show_help
+			;;
+
+		--version)
+			echo "Linux System Auditor v$VERSION"
+			;;
+
+		--txt)
+			export_txt_report
+			;;
+
+		--json)
+			export_json_report
+			;;
+
+		--html)
+			export_html_report
+			;;
+
+		*)
+			echo "Error: Unknown argument: $1" >&2
+			return 2
+			;;
+
+	esac
+}
+
+
+# Program entry point
+main "$@"

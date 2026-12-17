@@ -1,6 +1,6 @@
 # Linux System Auditor
 
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![Language](https://img.shields.io/badge/language-Bash-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -35,11 +35,36 @@ automate basic system auditing tasks.
 - Swap memory monitoring
 - Disk space and filesystem usage
 
+### Network Monitoring
+
+- Network interface detection
+- IPv4 and IPv6 address identification
+- MAC address detection
+- IPv4 default gateway detection
+- DNS resolver identification
+- Gateway connectivity checks
+- External IP connectivity checks
+- Name resolution checks
+- TCP and UDP listening sockets
+
+### Service Monitoring
+
+- SSH service status
+- Cron service status
+- Systemd Journald service status
+- Missing service detection
+- Systemd availability checks
+
 ## Requirements
 
 - Linux operating system
 - Bash
 - Standard Linux utilities
+- iproute2
+- iputils-ping
+- systemd (optional, for service monitoring)
+
+Tested on Debian 13.
 
 ## Installation
 
@@ -67,12 +92,16 @@ chmod +x src/sysaudit.sh
 - [x] Basic system information
 - [x] CPU monitoring
 - [x] Memory monitoring
+- [x] Swap monitoring
 - [x] Disk usage analysis
-- [ ] Network information
-- [ ] Service monitoring
+- [x] Network information
+- [x] Connectivity checks
+- [x] Listening ports detection
+- [x] Service monitoring
 - [ ] Security auditing
 - [ ] Report generation
 - [ ] Automated alerts
+- [ ] Automated testing
 
 ## Author
 

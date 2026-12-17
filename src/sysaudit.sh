@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # Linux System Auditor
-# Version: 0.2.0
+# Version: 0.3.0
 # License: MIT
 
-VERSION="0.2.0"
+VERSION="0.3.0"
 
 echo "========================================"
 echo "       LINUX SYSTEM AUDITOR"
@@ -157,3 +157,145 @@ echo ""
 echo "[ DISK USAGE ]"
 echo ""
 LC_ALL=C df -h -x tmpfs -x devtmpfs
+
+
+########################################
+
+# Network monitoring
+echo ""
+echo "[ NETWORK INFORMATION ]"
+echo ""
+
+
+# Network interfaces
+echo "Network Interfaces:"
+echo ""
+
+printf "%-20s %-15s\n" "INTERFACE" "STATE"
+
+ip -br link | awk '{printf "%-20s %-15s\n", $1, $2}'
+
+
+# IP addresses
+echo ""
+echo "IPv4 Addresses:"
+echo ""
+
+ip -br -4 addr show
+
+echo ""
+echo "IPv6 Addresses:"
+echo ""
+
+ip -br -6 addr show
+
+
+# MAC addresses
+echo ""
+echo "MAC Addresses:"
+echo ""
+
+printf "%-20s %-20s\n" "INTERFACE" "MAC ADDRESS"
+
+ip -br link | awk '{printf "%-20s %-20s\n", $1, $3}'
+
+
+# Default gateway
+DEFAULT_GATEWAY=$(ip -4 route show default | awk '/^default via/ {print $3; exit}')
+
+echo ""
+
+if [[ -n "$DEFAULT_GATEWAY" ]]; then
+	echo "Default Gateway: $DEFAULT_GATEWAY"
+else
+	echo "Default Gateway: N/A"
+fi
+
+
+# DNS servers
+DNS_SERVERS=$(awk '/^nameserver/ {print $2}' /etc/resolv.conf)
+
+echo ""
+echo "DNS Servers:"
+echo ""
+
+if [[ -n "$DNS_SERVERS" ]]; then
+	echo "$DNS_SERVERS"
+else
+	echo "N/A"
+fi
+
+
+######################################333
+
+# Conectivity checks
+echo ""
+echo "[ CONNECTIVITY CHECKS ]"
+echo ""
+
+
+# Gateway connectivity
+if [[ -z "$DEFAULT_GATEWAY" ]]; then
+	echo "[ N/A ] No default gateway detected"
+elif ping -c 2 -W 2 "$DEFAULT_GATEWAY" > /dev/null 2>&1; then
+	echo "[ OK ] Gateway reachable"
+else
+	echo "[ WARN ] Gateway did not respond"
+fi
+
+
+# Internet connectivity
+if ping -c 2 -W 2 1.1.1.1 > /dev/null 2>&1; then
+	echo "[ OK ] External IP reachable"
+else
+	echo "[ WARN ] External IP did not respond"
+fi
+
+
+# DNS resolution
+if timeout 5 getent ahosts example.com > /dev/null 2>&1; then
+	echo "[ OK ] Name resolution successful"
+else
+	echo "[ WARN ] Name resolution failed"
+fi
+
+
+#####################################
+
+# Listening ports
+echo ""
+echo "[ LISTENING PORTS ]"
+echo ""
+
+LC_ALL=C ss -tuln
+
+
+######################################
+
+# Service monitoring
+echo ""
+echo "[ SERVICE MONITORING ]"
+echo ""
+
+SERVICES=("ssh" "cron" "systemd-journald")
+
+if command -v systemctl > /dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+
+	for SERVICE in "${SERVICES[@]}"; do
+		LOAD_STATE=$(systemctl show -p LoadState --value "$SERVICE.service" 2>/dev/null)
+		SERVICE_STATUS=$(systemctl is-active "$SERVICE.service" 2>/dev/null)
+
+		if [[ "$LOAD_STATE" == "not-found" ]]; then
+			echo "[ N/A ] $SERVICE is not installed"
+		elif [[ "$SERVICE_STATUS" == "active" ]]; then
+			echo "[ OK ] $SERVICE is active"
+		elif [[ -z "$SERVICE_STATUS" ]]; then
+			echo "[ WARN ] Unable to determine $SERVICE status"
+		else
+			echo "[ WARN ] $SERVICE status: $SERVICE_STATUS"
+		fi
+	done
+
+else
+	echo "[ N/A ] Systemd is not available"
+fi

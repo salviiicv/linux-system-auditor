@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # Linux System Auditor
-# Version: 0.3.0
+# Version: 0.4.0
 # License: MIT
 
-VERSION="0.3.0"
+VERSION="0.4.0"
 
 echo "========================================"
 echo "       LINUX SYSTEM AUDITOR"
@@ -299,3 +299,283 @@ if command -v systemctl > /dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
 else
 	echo "[ N/A ] Systemd is not available"
 fi
+
+
+#################################
+
+# Security auditing
+security_audit() {
+
+echo ""
+echo "[ SECURITY AUDIT ]"
+echo ""
+
+
+# Execution privileges
+if (( EUID == 0 )); then
+	echo "[ OK ] Running with root privileges"
+else
+	echo "[ WARN ] Running without root privileges"
+	echo "Some security checks may be limited."
+fi
+
+
+# Local user auditing
+echo ""
+echo "Local User Accounts:"
+echo ""
+
+printf "%-20s %-8s %-25s %-25s\n" \
+	"USERNAME" "UID" "HOME DIRECTORY" "SHELL"
+
+awk -F ':' '$3 >= 1000 && $3 < 65534 {
+	printf "%-20s %-8s %-25s %-25s\n", $1, $3, $6, $7
+}' /etc/passwd
+
+TOTAL_USERS=$(awk -F ':' '$3 >= 1000 && $3 < 65534 {
+	count++
+} END {print count+0}' /etc/passwd)
+
+echo ""
+echo "Total Regular User Accounts: $TOTAL_USERS"
+
+
+# Privileged accounts auditing
+echo ""
+echo "Privileged Accounts:"
+echo ""
+
+ROOT_ACCOUNTS=$(awk -F ':' '$3 == 0 {print $1}' /etc/passwd)
+ROOT_COUNT=$(awk -F ':' '$3 == 0 {count++} END {print count+0}' /etc/passwd)
+
+echo "Accounts with UID 0:"
+echo "$ROOT_ACCOUNTS"
+
+if (( ROOT_COUNT == 1 )) && [[ "$ROOT_ACCOUNTS" == "root" ]]; then
+	echo "[ OK ] Only root has UID 0"
+else
+	echo "[ WARN ] Unexpected UID 0 account configuration"
+fi
+
+
+# Sudo group auditing
+echo ""
+
+SUDO_MEMBERS=$(getent group sudo | cut -d ':' -f 4)
+
+if [[ -n "$SUDO_MEMBERS" ]]; then
+	echo "Sudo Group Members: $SUDO_MEMBERS"
+else
+	echo "Sudo Group Members: None listed"
+fi
+
+
+# Sensitive file permissions
+echo ""
+echo "Sensitive File Permissions:"
+echo ""
+
+check_file_permissions() {
+	local FILE="$1"
+	local EXPECTED_PERMISSIONS="$2"
+	local EXPECTED_OWNER="$3"
+	local EXPECTED_GROUP="$4"
+
+	if [[ ! -e "$FILE" ]]; then
+		echo "[ N/A ] $FILE not found"
+		return
+	fi
+
+	local PERMISSIONS OWNER GROUP
+
+	if ! read -r PERMISSIONS OWNER GROUP < <(
+		stat -c "%a %U %G" "$FILE" 2>/dev/null
+	); then
+		echo "[ WARN ] Unable to inspect $FILE"
+		return
+	fi
+
+	if [[ "$PERMISSIONS" == "$EXPECTED_PERMISSIONS" &&
+		"$OWNER" == "$EXPECTED_OWNER" &&
+		"$GROUP" == "$EXPECTED_GROUP" ]]; then
+		echo "[ OK ] $FILE ($PERMISSIONS $OWNER:$GROUP)"
+	else
+		echo "[ WARN ] Unexpected configuration: $FILE"
+		echo " Current: $PERMISSIONS $OWNER:$GROUP"
+		echo " Expected: $EXPECTED_PERMISSIONS $EXPECTED_OWNER:$EXPECTED_GROUP"
+	fi
+}
+
+check_file_permissions "/etc/passwd" "644" "root" "root"
+check_file_permissions "/etc/shadow" "640" "root" "shadow"
+check_file_permissions "/etc/sudoers" "440" "root" "root"
+
+
+# SSH security auditing
+echo ""
+echo "SSH Security Configuration:"
+echo ""
+
+if [[ ! -x /usr/bin/sshd ]]; then
+	echo "[ N/A ] OpenSSH server not installed"
+
+elif (( EUID != 0 )); then
+	echo "[ N/A ] Root privileges required"
+
+elif SSH_CONFIG=$(/usr/bin/sshd -T 2>/dev/null); then
+
+	SSH_ROOT=$(awk '$1 == "permitrootlogin" {print $2}' <<< "SSH_CONFIG")
+	SSH_PASSWORD=$(awk '$1 == "passwordauthentication" {print $2}' <<< "$SSH_CONFIG")
+	SSH_PUBKEY=$(awk '$1 == "pubkeyauthentication" {print $2}' <<< "$SSH_CONFIG")
+
+	if [[ "$SSH_ROOT" == "no" ]]; then
+		echo "[ OK ] SSH root login disabled"
+	else
+		echo "[ WARN ] SSH PermitRootLogin: ${SSH_ROOT: -unknown}"
+	fi
+
+	if [[ "$SSH_PASSWORD" == "no" ]]; then
+		echo "[ OK ] SSH password authentication disabled"
+	else
+		echo "[ WARN ] SSH PasswordAuthentication: ${SSH_PASSWORD: -unknown}"
+	fi
+
+	if [[ "$SSH_PUBKEY" == "yes" ]]; then
+		echo "[ OK ] SSH public key authentication enabled"
+	else
+		echo "[ WARN ] SSH PubkeyAuthentication: ${SSH_PUBKEY: -unknown}"
+	fi
+
+else
+	echo "[ WARN ] Unable to inspect SSH configuration"
+fi
+
+
+# Firewall auditing
+echo ""
+echo "Firewall Status:"
+echo ""
+
+if (( EUID != 0 )); then
+	echo "[ N/A ] Root privileges required"
+else
+
+	# UFW firewall
+	if command -v ufw > /dev/null 2>&1; then
+		if UFW_STATUS=$(LC_ALL=C ufw status 2>/dev/null); then
+			if [[ "$UFW_STATUS" == "Status: active"* ]]; then
+				echo "[ OK ] UFW is active"
+			elif [[ "$UFW_STATUS" == "Status: inactive"* ]]; then
+				echo "[ WARN ] UFW is inactive"
+			else
+				echo "[ WARN ] Unknown UFW status"
+			fi
+		else
+			echo "[ WARN ] Unable to inspect UFW"
+		fi
+	else
+		echo "[ N/A ] UFW is not installed"
+	fi
+
+	# Nftables firewall
+	if command -v nft > /dev/null 2>&1; then
+		if NFT_RULESET=$(nft list ruleset 2>/dev/null); then
+			if [[ -n "$NFT_RULESET" ]]; then
+				echo "[ INFO ] nftables ruleset detected"
+			else
+				echo "[ WARN ] nftables ruleset is empty"
+			fi
+		else
+			echo "[ WARN ] Unable to inspect nftables"
+		fi
+	else
+		echo "[ N/A ] nftables command not available"
+	fi
+fi
+
+
+# Failed SSH authentication auditing
+echo ""
+echo "Failed SSH Authentication:"
+echo ""
+
+if ! command -v journalctl > /dev/null 2>&1; then
+	echo "[ N/A ] journalctl is not available"
+
+elif (( EUID != 0 )); then
+	echo "[ N/A ] Root privileges required"
+
+elif SSH_LOGS=$(journalctl -u ssh.service --since "24 hours ago" --no-pager -o cat 2>/dev/null); then
+
+	FAILED_LOGINS=$(awk '/Failed password/ {
+		count++
+	} END {print count+0}' <<< "$SSH_LOGS")
+
+	echo "Failed SSH Password Attempts (24h): $FAILED_LOGINS"
+
+	if (( FAILED_LOGINS == 0 )); then
+		echo "[ OK ] No failed SSH password attempts found"
+	else
+		echo "[ WARN ] Failed SSH password attempts detected"
+	fi
+
+else
+	echo "[ WARN ] Unable to inspect SSH logs"
+fi
+
+
+# Pending package updates
+echo ""
+echo "Pending System Updates:"
+echo ""
+
+if ! command -v apt > /dev/null 2>&1; then
+	echo "[ N/A ] APT package manager not available"
+
+elif AVAILABLE_UPDATES=$(LC_ALL=C apt list --upgradable 2>/dev/null); then
+
+	UPDATE_COUNT=$(awk '/\[upgradable from:/ {
+		count++
+	} END {print count+0}' <<< "$AVAILABLE_UPDATES")
+
+	echo "Available Package Updates: $UPDATE_COUNT"
+
+	if (( UPDATE_COUNT == 0 )); then
+		echo "[ OK ] No pending updates found in local cache"
+	else
+		echo "[ WARN ] Pending package updates detected"
+	fi
+
+else
+	echo "[ WARN ] Unable to check package updates"
+fi
+}
+
+
+# Execute security audit
+SECURITY_OUTPUT=$(security_audit)
+
+printf '%s\n' "$SECURITY_OUTPUT"
+
+
+######################################
+
+# Security summary
+echo ""
+echo "[ SECURITY SUMMARY ]"
+echo ""
+
+printf '%s\n' "$SECURITY_OUTPUT" | awk '
+	/^\[ OK \]/ {ok++}
+	/^\[ WARN \]/ {warn++}
+	/^\[ N\/A \]/ {na++}
+	/^\[ INFO \]/ {info++}
+
+	END {
+		printf "Successful Checks:	%d\n", ok
+		printf "Warnings:		%d\n", warn
+		printf "Unavailable:		%d\n", na
+		printf "Informational:		%d\n", info
+		printf "Total Results:		%d\n", ok+warn+na+info
+	}
+'

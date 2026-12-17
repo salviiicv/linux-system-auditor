@@ -1,6 +1,6 @@
 # Linux System Auditor
 
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![Version](https://img.shields.io/badge/version-0.4.0-blue)
 ![Language](https://img.shields.io/badge/language-Bash-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -55,6 +55,19 @@ automate basic system auditing tasks.
 - Missing service detection
 - Systemd availability checks
 
+### Security Auditing
+
+- Execution privilege detection
+- Local user account auditing
+- Privileged account detection
+- Sudo group membership inspection
+- Sensitive file permission auditing
+- SSH security configuration auditing
+- UFW and nftables inspection
+- Failed SSH password attempts (last 24 hours)
+- Pending package updates detection
+- Security audit summary
+
 ## Requirements
 
 - Linux operating system
@@ -62,9 +75,18 @@ automate basic system auditing tasks.
 - Standard Linux utilities
 - iproute2
 - iputils-ping
-- systemd (optional, for service monitoring)
+
+### Optional Dependencies
+
+- systemd and journalctl
+- OpenSSH Server
+- UFW
+- nftables
+- APT package manager
 
 Tested on Debian 13.
+
+Root privileges are required for some security checks.
 
 ## Installation
 
@@ -83,9 +105,29 @@ chmod +x src/sysaudit.sh
 
 ## Usage
 
+Run a standard system audit:
+
 ```bash
 ./src/sysaudit.sh
 ```
+
+Run an extended audit with administrative privileges:
+
+```bash
+sudo ./src/sysaudit.sh
+```
+
+Only run trusted and reviewed code with root privileges.
+
+The tool performs read-only auditing and does not
+modify system configurations, users, permissions,
+firewall rules or installed packages.
+
+Security warnings are informational and should be
+reviewed by a system administrator.
+
+Audit output may contain sensitive system information.
+Do not publish real audit results without reviewing them.
 
 ## Roadmap
 
@@ -98,8 +140,9 @@ chmod +x src/sysaudit.sh
 - [x] Connectivity checks
 - [x] Listening ports detection
 - [x] Service monitoring
-- [ ] Security auditing
+- [x] Security auditing
 - [ ] Report generation
+- [ ] Configuration management
 - [ ] Automated alerts
 - [ ] Automated testing
 

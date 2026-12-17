@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # Linux System Auditor
-# Version: 0.6.0
+# Version: 1.0.0
 # License: MIT
 
-VERSION="1.0.0-dev"
+VERSION="1.0.0"
 
 
 # Configuration file location

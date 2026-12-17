@@ -1,131 +1,131 @@
 # Linux System Auditor
 
-![Version](https://img.shields.io/badge/version-0.6.0-blue)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Language](https://img.shields.io/badge/language-Bash-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
+![Tests](https://img.shields.io/badge/tests-25-blue)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+[![CI](https://github.com/salviiicv/linux-system-auditor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/salviiicv/linux-system-auditor/actions/workflows/ci.yml)
+
+A lightweight command-line tool for Linux system monitoring,
+security auditing, automated reporting and report management.
+
+Developed in Bash with Python 3 support for structured reports.
 
 ## Overview
 
-Linux System Auditor is a lightweight command-line tool
-designed to collect system information from Linux machines.
+Linux System Auditor provides system administrators with
+a centralized tool to inspect Linux systems, monitor
+resources, identify potential security issues and generate
+reports in multiple formats.
 
-The project aims to simplify system administration and
-automate basic system auditing tasks.
+The project focuses on automation, maintainability,
+security-conscious design and continuous integration.
 
 ## Features
 
 ### System Information
 
-- Hostname detection
-- Operating system identification
-- Kernel version detection
-- System architecture detection
-- Current user identification
-- Audit date and time
-- System uptime
+- Hostname and operating system.
+- Kernet version and architecture.
+- Current user and system uptime.
 
 ### Resource Monitoring
 
-- CPU model identification
-- CPU cores and sockets detection
-- Available logical CPUs
-- CPU usage percentage
-- RAM usage and availability
-- Swap memory monitoring
-- Disk space and filesystem usage
+- CPU information and usage.
+- RAM and swap utilization.
+- Disk usage monitoring.
+- Configurable resource alert threshold.
 
 ### Network Monitoring
 
-- Network interface detection
-- IPv4 and IPv6 address identification
-- MAC address detection
-- IPv4 default gateway detection
-- DNS resolver identification
-- Gateway connectivity checks
-- External IP connectivity checks
-- Name resolution checks
-- TCP and UDP listening sockets
-
-### Service Monitoring
-
-- SSH service status
-- Cron service status
-- Systemd Journald service status
-- Missing service detection
-- Systemd availability checks
+- Network interfaces.
+- IPv4 and IPv6 addresses.
+- MAC addresses.
+- Default gateway and DNS servers.
+- Connectivity checks.
+- Listening TCP and UDP ports.
+- Systemd service monitoring.
 
 ### Security Auditing
 
-- Execution privilege detection
-- Local user account auditing
-- Privileged account detection
-- Sudo group membership inspection
-- Sensitive file permission auditing
-- SSH security configuration auditing
-- UFW and nftables inspection
-- Failed SSH password attempts (last 24 hours)
-- Pending package updates detection
-- Security audit summary
+- Privilege detection.
+- Local user inspection.
+- UID 0 account detection.
+- Sudo group inspection.
+- Critical file permission checks.
+- SSH configuration inspection.
+- Firewall status checks.
+- Failed SSH authentication detection.
+- Pending package update detection.
 
-### Report Generation
+### Reporting and Automation
 
-- Command-line argument processing
-- Built-in help menu
-- Program version information
-- TXT report export
-- JSON report export
-- HTML report export with CSS styling
-- Automatic report directory creation
-- Unique report filenames
-- Secure file and directory permissions
-- Separate administrative reports
+- TXT, JSON and HTML report generation.
+- Configurable monitoring threshold.
+- System logging.
+- Secure report storage.
+- Report retention management.
+- Scheduled execution using Cron.
+- Automated testing and continuous integration.
 
-### Configuration and Automation
+## Screenshots
 
-- External configuration file
-- Safe configuration parsing
-- Configuration parameter validation
-- Configurable CPU usage alerts
-- Configurable RAM usage alerts
-- Configurable disk usage alerts
-- Resource alert summary
-- System logging integration
-- Security and resource warning logging
-- Configurable report retention
-- Expired report preview
-- Controlled report cleanup
-- Scheduled audits using Cron
+### HTML Report
+
+![HTML Report](docs/screenshots/html-report.png)
+
+The demonstration report uses simulated system data
+to avoid exposing private information.
+
+### Automated Testing
+
+![Automated Tests](docs/screenshots/automated-tests.png)
+
+### Continuous Integration
+
+![GitHub Actions](docs/screenshots/github-actions.png)
 
 ## Requirements
 
-- Linux operating system
-- Bash
-- Standard Linux utilities
-- iproute2
-- iputils-ping
+- Linux operating system.
+- Bash.
+- Standard GNU/Linux utilities.
+- iproute2.
+- iputils-ping.
+- procps.
+- util-linux.
+- Python 3 for JSON and HTML reports.
 
-### Optional Dependencies
+Optional components:
 
-- systemd and journalctl
-- OpenSSH Server
-- UFW
-- nftables
-- APT package manager
-- Python 3 (required for JSON and HTML export)
-- logger (for system logging)
-- Cron (for scheduled audits)
+- Systemd for service monitoring.
+- OpenSSH Server for SSH security checks.
+- UFW or nftables for firewall inspection.
+- Cron for scheduled execution.
+- ShellCheck for development and static analysis.
 
-Tested on Debian 13.
-
-Root privileges are required for some security checks.
+The project was developed on Debian 13 and tested
+through GitHub Actions on Ubuntu 24.04.
 
 ## Installation
+
+Install the main dependencies on Debian or Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install -y git bash python3 coreutils findutils grep iproute2 iputils-ping procps util-linux
+```
 
 Clone the repository:
 
 ```bash
 git clone https://www.github.com/salviiicv/linux-system-auditor.git
+```
+
+Enter the project directory:
+
+```bash
 cd linux-system-auditor
 ```
 
@@ -133,6 +133,12 @@ Grant execution permissions:
 
 ```bash
 chmod +x src/sysaudit.sh
+```
+
+Verify the installation:
+
+```bash
+./src/sysaudit.sh --version
 ```
 
 ## Usage
@@ -143,26 +149,28 @@ Run a standard system audit:
 ./src/sysaudit.sh
 ```
 
-Run an extended audit with administrative privileges:
-
-```bash
-sudo ./src/sysaudit.sh
-```
-
 ### Command-Line Options
 
 | Option | Description |
 |--------|-------------|
-| --audit | Run a complete system audit |
-| --help | Display help information |
-| --version | Display program version |
-| --txt | Export audit report to TXT |
-| --json | Export audit report to JSON |
-| --html | Export audit report to HTML |
-| --retention-preview | List expired reports |
-| --retention-cleanup | Remove expired reports |
+| `--audit` | Run a complete system audit |
+| `--help` | Display help information |
+| `--version` | Display the current version |
+| `--txt` | Generate a TXT report |
+| `--json` | Generate a JSON report |
+| `--html` | Generate HTML report |
+| `--retention-preview` | Preview expired reports |
+| `--retention-cleanup` | Remove expired reports |
+
+Running the script without arguments starts a complete audit.
+
+Some security checks require administrator privileges.
+Only execute the auditor as root from a trusted installation
+with protected code and configuration directories.
 
 ### Report Generation
+
+Generate reports using the following commands:
 
 ```bash
 ./src/sysaudit.sh --txt
@@ -170,75 +178,66 @@ sudo ./src/sysaudit.sh
 ./src/sysaudit.sh --html
 ```
 
-Generate reports with administrative privileges:
-
-```bash
-sudo ./src/sysaudit.sh --txt
-sudo ./src/sysaudit.sh --json
-sudo ./src/sysaudit.sh --html
-```
-
-### Report Storage
-
-Standard reports are stored in:
+Regular user reports are stored in:
 
 ```text
 ./reports/
 ```
 
-Administrative reports are stored in:
+This path is relative to the current working directory.
+
+Administrative reports are stored separately in:
 
 ```text
 /root/linux-system-auditor-reports/
 ```
 
-Report filenames include the hostname, date, time
-and a randomly generated identifier.
+Report directories require permissions of 700.
 
-### Security Considerations
+Generated report files use permissions of 600.
 
-- System auditing is read-only
-- Report directories use permissions 700.
-- Report files use permissions 600.
-- Administrative reports are stored outside the repository.
-- Reports are not encrypted.
-- Only execute trusted code with root privileges.
-- Never publish sensitive audit results without reviewing them.
-- Security checks do not guarantee complete system protection.
+Reports may contain sensitive system information and
+should not be published without review.
 
 ## Configuration
 
 The configuration file is located at:
 
-`config/sysaudit.conf`
+```text
+config/sysaudit.conf
+```
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| CPU_THRESHOLD | 80 | CPU usage alert threshold (%) |
-| RAM_THRESHOLD | 95 | RAM usage alert threshold (%) |
-| DISK_THRESHOLD | 90 | Disk usage alert threshold (%) |
+| CPU_THRESHOLD | 80 | CPU usage alert threshold |
+| RAM_THRESHOLD | 95 | RAM usage alert threshold |
+| DISK_THRESHOLD | 90 | Disk usage alert threshold |
 | ENABLE_LOGGING | true | Enable system logging |
 | ENABLE_RETENTION | false | Enable report cleanup |
 | REPORT_RETENTION_DAYS | 30 | Report retention period in days |
 
+Resource threshold accept values from 1 to 100.
+
+Retention periods accept values from 1 to 3650 days.
+
 Configuration values are validated before execution.
-
-Resource thresholds must be integers between 1 and 100.
-
-The report retention period must be between 1 and 3650 days.
 
 ## System Logging
 
-View recent application logs:
+The application can record execution events and
+audit warning counts through the system logger.
+
+View application logs on systemd using journald:
 
 ```bash
-sudo journalctl -t linux-system-auditor -n 20 --no-pager
+journalctl -t linux-system-auditor
 ```
 
-The aplication logs execution events, action failures,
-resource alerts and security warning counts.
+Access to system logs depends on user permissions.
 
 ## Report Retention
+
+Report cleanup is disabled by default.
 
 Preview expired reports:
 
@@ -246,21 +245,27 @@ Preview expired reports:
 ./src/sysaudit.sh --retention-preview
 ```
 
-Remove expired reports:
+To enable cleanup, set the following configuration value:
+
+```text
+ENABLE_RETENTION=true
+```
+
+After reviewing the expired reports, execute:
 
 ```bash
 ./src/sysaudit.sh --retention-cleanup
 ```
 
-Report cleanup requires ENABLE_RETENTION=true.
-
-Always preview expired reports before running cleanup.
-
-Deleted reports cannot be recovered through this tool
+Cleanup applies filename, ownership, permissions,
+link count and modification age filters.
 
 ## Scheduled Audits
 
-Edit the user crontab:
+Linux System Auditor can be executed automatically
+using Cron.
+
+Edit the regular user's crontab:
 
 ```bash
 crontab -e
@@ -272,43 +277,121 @@ Example daily audit at 08:00:
 0 8 * * * cd /path/to/linux-system-auditor && /bin/bash ./src/sysaudit.sh --txt >/dev/null
 ```
 
-Replace the example path with the actual repository path.
+Replace the example path with the actual installation path.
 
-Scheduled audits run with the privilege of the
-crontab owner. Report cleanup is not scheduled automatically.
+## Automated Testing
+
+The project includes 25 automated tests.
+
+| Test Category | Tests |
+|---------------|------:|
+| Command-line arguments | 7 |
+| Configuration management | 12 |
+| Report generation | 3 |
+| Report retention | 3 |
+| Total | 25 |
+
+Run the test suite as a regular user:
+
+```bash
+./tests/run_tests.sh
+```
+
+Tests use temporary directories to avoid modifying
+real reports and configuration files.
+
+Run static analysis:
+
+```bash
+shellcheck src/sysaudit.sh tests/run_tests.sh
+```
+
+## Continuous Integration
+
+GitHub Actions automatically validates the project
+on pushes and pull requests.
+
+The CI pipeline includes:
+
+- Dependency installation.
+- Bash syntax validation.
+- ShellCheck static analysis.
+- Automated test execution.
+
+## Project Structure
+
+```text
+linux-system-auditor/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── config/
+│   └── sysaudit.conf
+├── docs/
+│   ├── screenshots/
+│   │   ├── automated-tests.png
+│   │   ├── github-actions.png
+│   │   └── html-report.png
+│   └── technical-documentation.md
+├── src/
+│   └── sysaudit.sh
+├── tests/
+│   └── run_tests.sh
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+## Technical Documentation
+
+For more information about the application architecture,
+execution flow, security design and testing strategy,
+see [Technical Documentation](docs/technical-documentation.md)
+
+## Security and Limitations
+
+Linux System Auditor is designed for system inspection
+rather than automatic security remediation.
+
+The application does not replace professional security
+audits, vulnerability scanners or enterprise monitoring
+platforms.
+
+Some checks depend on system privileges, installed
+utilities and network availability.
 
 ## Roadmap
 
-- [x] Basic system information
-- [x] CPU monitoring
-- [x] Memory monitoring
-- [x] Swap monitoring
-- [x] Disk usage analysis
-- [x] Network information
-- [x] Connectivity checks
-- [x] Listening ports detection
-- [x] Service monitoring
-- [x] Security auditing
-- [x] Command-line arguments
-- [x] TXT report generation
-- [x] JSON report generation
-- [x] HTML report generation
-- [x] Secure report storage
-- [x] Configuration management
-- [x] Configuration validation
-- [x] Resource alerts
-- [x] System logging
-- [x] Report retention
-- [x] Cron automation
-- [ ] Automated testing
-- [ ] Final code review and optimization
-- [ ] Stable release v1.0.0
+- [x] System information collection.
+- [x] Resource monitoring.
+- [x] Network and service monitoring.
+- [x] Security auditing.
+- [x] TXT, JSON and HTML reporting.
+- [x] Configuration management.
+- [x] Logging and scheduled audits.
+- [x] Report retention.
+- [x] Automated testing.
+- [x] Continuous integration.
+- [x] Technical documentation.
+- [ ] Extended Linux distribution compatibility.
+- [ ] Additional security checks.
+- [ ] Historical resource monitoring.
 
 ## Author
 
+** Salvador Caro **
 Developed by salviiicv.
+
+Systems and Network Administration (ASIR) student.
+
+Interested in Linux system administration, infrastructure,
+automotion and DevOps.
+
+Developed as a practical portfolio project to demonstrate
+system administration and software development skills.
 
 ## License
 
-This project is licensed under the MIT License.
-See the LICENSE file for details.
+This project is distributed under the MIT License.
+
+See the [LICENSE](LICENSE) file for more information.

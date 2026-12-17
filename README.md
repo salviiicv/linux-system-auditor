@@ -1,6 +1,6 @@
 # Linux System Auditor
 
-![Version](https://img.shields.io/badge/version-0.4.0-blue)
+![Version](https://img.shields.io/badge/version-0.5.0-blue)
 ![Language](https://img.shields.io/badge/language-Bash-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -68,6 +68,19 @@ automate basic system auditing tasks.
 - Pending package updates detection
 - Security audit summary
 
+### Report Generation
+
+- Command-line argument processing
+- Built-in help menu
+- Program version information
+- TXT report export
+- JSON report export
+- HTML report export with CSS styling
+- Automatic report directory creation
+- Unique report filenames
+- Secure file and directory permissions
+- Separate administrative reports
+
 ## Requirements
 
 - Linux operating system
@@ -83,6 +96,7 @@ automate basic system auditing tasks.
 - UFW
 - nftables
 - APT package manager
+- Python 3 (required for JSON and HTML export)
 
 Tested on Debian 13.
 
@@ -117,17 +131,60 @@ Run an extended audit with administrative privileges:
 sudo ./src/sysaudit.sh
 ```
 
-Only run trusted and reviewed code with root privileges.
+### Command-Line Options
 
-The tool performs read-only auditing and does not
-modify system configurations, users, permissions,
-firewall rules or installed packages.
+| Option | Description |
+|--------|-------------|
+| --audit | Run a complete system audit |
+| --help | Display help information |
+| --version | Display program version |
+| --txt | Export audit report to TXT |
+| --json | Export audit report to JSON |
+| --html | Export audit report to HTML |
 
-Security warnings are informational and should be
-reviewed by a system administrator.
+### Report Generation
 
-Audit output may contain sensitive system information.
-Do not publish real audit results without reviewing them.
+```bash
+./src/sysaudit.sh --txt
+./src/sysaudit.sh --json
+./src/sysaudit.sh --html
+```
+
+Generate reports with administrative privileges:
+
+```bash
+sudo ./src/sysaudit.sh --txt
+sudo ./src/sysaudit.sh --json
+sudo ./src/sysaudit.sh --html
+```
+
+### Report Storage
+
+Standard reports are stored in:
+
+```text
+./reports/
+```
+
+Administrative reports are stored in:
+
+```text
+/root/linux-system-auditor-reports/
+```
+
+Report filenames include the hostname, date, time
+and a randomly generated identifier.
+
+### Security Considerations
+
+- System auditing is read-only
+- Report directories use permissions 700.
+- Report files use permissions 600.
+- Administrative reports are stored outside the repository.
+- Reports are not encrypted.
+- Only execute trusted code with root privileges.
+- Never publish sensitive audit results without reviewing them.
+- Security checks do not guarantee complete system protection.
 
 ## Roadmap
 
@@ -141,7 +198,11 @@ Do not publish real audit results without reviewing them.
 - [x] Listening ports detection
 - [x] Service monitoring
 - [x] Security auditing
-- [ ] Report generation
+- [x] Command-line arguments
+- [x] TXT report generation
+- [x] JSON report generation
+- [x] HTML report generation
+- [x] Secure report storage
 - [ ] Configuration management
 - [ ] Automated alerts
 - [ ] Automated testing

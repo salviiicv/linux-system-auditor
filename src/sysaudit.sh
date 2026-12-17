@@ -1176,7 +1176,7 @@ show_help() {
 	echo "Usage: $0 [OPTION]"
 	echo ""
 	echo "Options:"
-	echo " --audit			Run a complete system audit"
+	echo " --audit		Run a complete system audit"
 	echo " --help			Display this help message"
 	echo " --version		Display program version"
 	echo " --txt			Export audit report to TXT"
